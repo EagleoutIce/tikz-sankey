@@ -1,0 +1,15 @@
+\documentclass{article}
+\usepackage{tikz-sankey}
+\input{regression-test}
+\begin{document}
+\START
+% a flow of value 0 is laid out but not drawn, also into a node that has no other flow (which is hidden
+% then) and out of one, with the relaxation of the layout on
+\begin{sankeypicture}[width=8cm, height=24mm, relax=3]
+  \sankeyFlow{a}{b}{3}
+  \sankeyFlow{a}{c}{0}
+  \sankeyFlow{c}{d}{0}
+  \sankeyFlow{b}{e}{2}
+\end{sankeypicture}
+\TYPE{zero flows: done}
+\END

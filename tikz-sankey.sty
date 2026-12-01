@@ -2831,10 +2831,14 @@
    {
       \seq_map_inline:Nn \g__sankey_nodes_seq
          { \seq_clear_new:c { l__sankey_in_##1_seq } \seq_clear_new:c { l__sankey_outs_##1_seq } }
+      % a flow of value 0 pulls no node, and its other end may have no place (a node of value 0 is hidden)
       \seq_map_inline:Nn \l__sankey_valid_seq
          {
-            \seq_put_right:cn { l__sankey_in_ \__sankey_get:nn { fto } {##1} _seq } {##1}
-            \seq_put_right:cn { l__sankey_outs_ \__sankey_get:nn { ffrom } {##1} _seq } {##1}
+            \fp_compare:nNnT { \__sankey_get:nn { fval } {##1} } > { 0 }
+               {
+                  \seq_put_right:cn { l__sankey_in_ \__sankey_get:nn { fto } {##1} _seq } {##1}
+                  \seq_put_right:cn { l__sankey_outs_ \__sankey_get:nn { ffrom } {##1} _seq } {##1}
+               }
          }
       \int_step_inline:nn { \l__sankey_relax_int }
          {
