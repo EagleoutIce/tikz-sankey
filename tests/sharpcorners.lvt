@@ -1,0 +1,14 @@
+\documentclass{article}
+\usepackage{tikz-sankey}
+\input{regression-test}
+\begin{document}
+\START
+% a document that rounds the corners of every picture: the bands and nodes still meet with sharp corners
+\tikzset{every picture/.append style={rounded corners=1.5pt}}
+\begin{sankeypicture}[width=8cm, height=24mm]
+  \sankeyFlow{a}{b}{3}
+  \sankeyFlow{b}{c}{2}
+  \sankeyFlow{b}{d}{1}
+\end{sankeypicture}
+\TYPE{rounded pictures: done}
+\END

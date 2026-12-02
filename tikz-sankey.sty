@@ -3020,7 +3020,11 @@
       \bool_gset_true:N \g__sankey_active_bool
    }
    {
+      % the diagram draws its own corners: a picture with rounded corners (every picture) would round the ends
+      % of bands and nodes, which then no longer meet
+      \scope [ sharp~corners ]
       \__sankey_finish:
+      \endscope
       \bool_gset_false:N \g__sankey_active_bool
    }
 \NewDocumentEnvironment { sankeypicture } { O{} }
