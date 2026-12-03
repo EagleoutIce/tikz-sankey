@@ -1,0 +1,32 @@
+\documentclass{article}
+\usepackage{tikz-sankey}
+\input{regression-test}
+\input{sankey-test}
+\begin{document}
+\START
+% \sankeyBreak breaks only a label wider than `label width': the two-line label is taller than the one-line one
+\newcommand\LabelHeight[1]{\AnchorY{#1}{north}\ya\AnchorY{#1}{south}\yb\xdef\H{\the\dimexpr\ya-\yb\relax}}
+\begin{tikzpicture}\sankeySetup{base}
+\begin{sankey}[label={\sankeyName\sankeyBreak\sankeyValue}, label width=100pt, label position=after]
+  \sankeyFlows{a -> b : 4}
+\end{sankey}
+\LabelHeight{sankey-b-label}\xdef\One{\H}\LabelHeight{sankey-a-label}\xdef\OneA{\H}
+\end{tikzpicture}
+\begin{tikzpicture}\sankeySetup{base}
+\begin{sankey}[label={\sankeyName\sankeyBreak\sankeyValue}, label width=2pt, label position=after]
+  \sankeyFlows{a -> b : 4}
+\end{sankey}
+\LabelHeight{sankey-b-label}\xdef\Two{\H}
+\end{tikzpicture}
+\begin{tikzpicture}\sankeySetup{base}
+\begin{sankey}[label={\sankeyName\sankeyBreak\sankeyValue}, label position=after]
+  \sankeyNode[label width=2pt]{b}
+  \sankeyFlows{a -> b : 4}
+\end{sankey}
+\LabelHeight{sankey-b-label}\xdef\Node{\H}
+\LabelHeight{sankey-a-label}\xdef\Other{\H}
+\end{tikzpicture}
+\TYPE{one line: \ifdim\One<\Two yes\else no\fi}
+\TYPE{node key breaks: \ifdim\Node=\Two yes\else no\fi}
+\TYPE{others stay on one line: \ifdim\Other=\OneA yes\else no\fi}
+\end{document}

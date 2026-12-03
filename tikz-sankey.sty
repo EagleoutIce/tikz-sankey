@@ -125,6 +125,8 @@
 \tl_new:N \l__sankey_text_tl
 \tl_new:N \l__sankey_paint_tl
 \tl_new:N \l__sankey_item_tl
+\tl_new:N \l__sankey_lwidth_tl
+\bool_new:N \l__sankey_break_bool
 \tl_new:N \l__sankey_opts_tl
 \tl_new:N \l__sankey_valuepart_tl
 \fp_new:N \l__sankey_val_fp
@@ -301,6 +303,8 @@
          { auto, before, after, inside, none, left, right, above, below },
       /sankey/label~distance/.code = \fp_set:Nn \l__sankey_ldist_fp { \dim_to_fp:n {#1} },
       /sankey/label~sep/.code = \fp_set:Nn \l__sankey_lsep_fp { \dim_to_fp:n {#1} },
+      /sankey/every~broken~label/.style = { align = left },
+      /sankey/label~width/.code = \str_if_eq:nnTF {#1} { none } { \tl_clear:N \l__sankey_lwidth_tl } { \tl_set:Nn \l__sankey_lwidth_tl {#1} },
       /sankey/leader~threshold/.code = \fp_set:Nn \l__sankey_leader_fp { \str_if_eq:nnTF {#1} { none } { inf } { \dim_to_fp:n {#1} } },
       /sankey/column~titles/.code = \clist_set:Nn \l__sankey_titles_clist {#1},
       /sankey/column~title~distance/.code = \fp_set:Nn \l__sankey_tdist_fp { \dim_to_fp:n {#1} },
@@ -394,6 +398,7 @@
       /sankey/node/color/.code = \__sankey_set:nVe { color } \l__sankey_name_tl {#1},
       /sankey/node/text/.code = \__sankey_set:nVn { text } \l__sankey_name_tl {#1},
       /sankey/node/label/.code = \__sankey_set:nVn { label } \l__sankey_name_tl {#1},
+      /sankey/node/label~width/.code = \__sankey_set:nVn { lwidth } \l__sankey_name_tl {#1},
       /sankey/node/value~label/.code = \__sankey_set:nVn { vlabel } \l__sankey_name_tl {#1},
       /sankey/node/label~position/.code = \__sankey_set:nVn { labelpos } \l__sankey_name_tl {#1},
       /sankey/node/value~label~position/.code = \__sankey_set:nVn { vlabelpos } \l__sankey_name_tl {#1},
@@ -980,6 +985,24 @@
          }
    }
 % how far a label of node #1 (#2: label or vlabel) reaches along the flows, into \g__sankey_prev_fp
+% \sankeyBreak in a label: a line break where the label on one line would be wider than its `label width', else a space
+\NewDocumentCommand \sankeyBreak { } { \bool_if:NTF \l__sankey_break_bool { \\ } { \nobreakspace } }
+% builds the label of node #1 in \l__sankey_text_tl with the options in \l__sankey_opts_tl, on one line if it fits its width
+\cs_new_protected:Npn \__sankey_build_label:n #1
+   {
+      \bool_set_false:N \l__sankey_break_bool
+      \exp_args:NVV \sankey@buildlate \l__sankey_opts_tl \l__sankey_text_tl
+      \tl_set:Ne \l__sankey_item_tl { \__sankey_get_or:nnn { lwidth } {#1} { \exp_not:V \l__sankey_lwidth_tl } }
+      \tl_if_blank:VF \l__sankey_item_tl
+         {
+            \dim_compare:nNnT { \sankey@late@maxx - \sankey@late@minx } > { \l__sankey_item_tl }
+               {
+                  \bool_set_true:N \l__sankey_break_bool
+                  \tl_put_right:Nn \l__sankey_opts_tl { , /sankey/every~broken~label }
+                  \exp_args:NVV \sankey@buildlate \l__sankey_opts_tl \l__sankey_text_tl
+               }
+         }
+   }
 \cs_new_protected:Npn \__sankey_measure:nnn #1#2#3 % node, label | vlabel, side
    {
       \fp_gzero:N \g__sankey_prev_fp
@@ -996,7 +1019,7 @@
                   \str_if_eq:nnTF {#2} { label } { /sankey/every~label } { /sankey/every~value~label }
                   \exp_not:e { \__sankey_get_or:nnn { #2style } {#1} { } }
                }
-            \exp_args:NVV \sankey@buildlate \l__sankey_opts_tl \l__sankey_text_tl
+            \__sankey_build_label:n {#1}
             \fp_gset:Nn \g__sankey_prev_fp
                {
                   \int_if_odd:nTF { \l__sankey_dir_int }
@@ -1650,7 +1673,7 @@
                   \exp_not:e { \__sankey_get_or:nnn { #2style } {#1} { } } ,
                   name = { \l__sankey_prefix_tl #1 - \str_if_eq:nnTF {#2} { label } { label } { value } }
                }
-            \exp_args:NVV \sankey@buildlate \l__sankey_opts_tl \l__sankey_text_tl
+            \__sankey_build_label:n {#1}
             \str_if_eq:nnTF {#3} { inside }
                { \fp_set_eq:NN \l__sankey_s_fp \l__sankey_mid_fp }
                {

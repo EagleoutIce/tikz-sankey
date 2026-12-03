@@ -600,6 +600,7 @@ A node without a \opt{column} goes one column right of the farthest node that fl
 \item[\key{direction}{\choices{right,down,left,up}}] where the flows go. Labels, gradients, fadings and column titles turn with them.
 \item[\key{relax}{\meta{rounds}}] rounds in which every node moves towards the weighted middle of its linked nodes, from left and right in turn, keeping its order in the column. \T{0} keeps the stacking of \opt{align}.
 \item[\key{long flows}{\choices{route,direct}}] \T{route} leads a flow that skips columns beside the nodes there, not through them. \T{direct} draws it as one band.
+\item[\key{label width}{\meta{dimension}\textbar\T{none}}] the widest a label may be on one line before each \cmd{sankeyBreak} in it breaks the line, for every node or (as a key of \cmd{sankeyNode}) for one. \T{none}, the default, never breaks. A label that breaks also takes the style \T{every broken label}, by default \T{align=left}.
 \item[\key{label room}{\choices{true,false}}] whether a node takes the room its labels need, so that each label stays next to its node. The flows get up to 30\,\% thinner for it, beyond that the diagram grows taller than \opt{height}.
 \item[\key{show empty}{\choices{true,false}}] whether nodes of value 0 keep their place.
 \item[\key{auto nodes}{\choices{true,false}}] whether flows may declare their nodes.
@@ -705,6 +706,7 @@ Each node has a \emph{label} and a \emph{value label}. The label names the node 
 \item[\api{sankeyValue}] its value (the key \opt{value}, else the larger of in- and outflow), formatted as \cmd{sankeyNumber} formats numbers.
 \item[\api{sankeyPercentOf}\marg{node}] its value in percent of the value of \meta{node}, formatted as \cmd{sankeyPercent} formats shares.
 \item[\api{sankeyShare}\oarg{column}] its value in percent of the sum of a column (\cmd{sankeyColumnTotal}), formatted as \cmd{sankeyPercent} formats shares. Without \meta{column}, it is the share of the sum of the nodes that flow into it, or of its own column if none does: in \T{a -> b : 2, b -> c : 1, a -> d : 2}, \T{c} is \T{50\%}.
+\item[\api{sankeyBreak}] a space in a label that becomes a line break where the label on one line is wider than \opt{label width}: \T{label=\{\cmd{sankeyName}\cmd{sankeyBreak}\cmd{sankeyValue}\}} puts the value below the name only where it must.
 \end{description}
 \begin{description}
 \item[\key{label}{\meta{text}}, \key{value label}{\meta{text}}] the templates. Empty labels are not drawn. The presets \opt{values} and \opt{percentages} set the value label.
