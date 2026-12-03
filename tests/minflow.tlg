@@ -1,0 +1,11 @@
+This is a generated file for the l3build validation system.
+Don't change this file in any respect.
+c is wide: yes
+c keeps its value: 1
+a keeps its value: 100
+flow keeps its value: 1
+without it, c is thin: yes
+in and out of c agree: yes
+c keeps its value: 2
+[1
+] (minflow.aux)

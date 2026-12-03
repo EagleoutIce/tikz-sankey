@@ -126,6 +126,7 @@
 \tl_new:N \l__sankey_paint_tl
 \tl_new:N \l__sankey_item_tl
 \tl_new:N \l__sankey_lwidth_tl
+\fp_new:N \l__sankey_minflow_fp
 \bool_new:N \l__sankey_break_bool
 \tl_new:N \l__sankey_opts_tl
 \tl_new:N \l__sankey_valuepart_tl
@@ -263,6 +264,7 @@
       /sankey/flow~outline/.code = \tl_set:Nn \l__sankey_outline_tl {#1},
       /sankey/seam/.code = \fp_set:Nn \l__sankey_seam_fp { \dim_to_fp:n {#1} },
       /sankey/node~sep/.code = \fp_set:Nn \l__sankey_sep_fp { \dim_to_fp:n {#1} },
+      /sankey/min~flow~width/.code = \fp_set:Nn \l__sankey_minflow_fp { \dim_to_fp:n {#1} },
       /sankey/min~pitch/.code = \fp_set:Nn \l__sankey_pitch_fp { \dim_to_fp:n {#1} },
       /sankey/direction/.code =
          {
@@ -763,7 +765,10 @@
    {
       \seq_clear:N \l__sankey_valid_seq
       \seq_map_inline:Nn \g__sankey_nodes_seq
-         { \__sankey_set:nnn { in } {##1} { 0 } \__sankey_set:nnn { out } {##1} { 0 } \__sankey_set:nnn { srcs } {##1} { } }
+         {
+            \__sankey_set:nnn { in } {##1} { 0 } \__sankey_set:nnn { out } {##1} { 0 } \__sankey_set:nnn { srcs } {##1} { }
+            \__sankey_set:nnn { rin } {##1} { 0 } \__sankey_set:nnn { rout } {##1} { 0 }
+         }
       \seq_map_inline:Nn \g__sankey_flows_seq
          {
             \tl_set:Ne \l__sankey_a_tl { \__sankey_get:nn { ffrom } {##1} }
@@ -778,6 +783,11 @@
                            { \fp_eval:n { \__sankey_get:nV { out } \l__sankey_a_tl + \__sankey_get:nn { fval } {##1} } }
                         \__sankey_set:nVe { in } \l__sankey_b_tl
                            { \fp_eval:n { \__sankey_get:nV { in } \l__sankey_b_tl + \__sankey_get:nn { fval } {##1} } }
+                        % the real values, which `min flow width' does not change
+                        \__sankey_set:nVe { rout } \l__sankey_a_tl
+                           { \fp_eval:n { \__sankey_get_or:nnn { rout } { \l__sankey_a_tl } { 0 } + \__sankey_get_or:nnn { frval } {##1} { \__sankey_get:nn { fval } {##1} } } }
+                        \__sankey_set:nVe { rin } \l__sankey_b_tl
+                           { \fp_eval:n { \__sankey_get_or:nnn { rin } { \l__sankey_b_tl } { 0 } + \__sankey_get_or:nnn { frval } {##1} { \__sankey_get:nn { fval } {##1} } } }
                         % the nodes that flow into a node, the base of its share
                         \clist_set:Ne \l__sankey_srcs_clist { \__sankey_get:nV { srcs } \l__sankey_b_tl , \l__sankey_a_tl }
                         \clist_remove_duplicates:N \l__sankey_srcs_clist
@@ -795,6 +805,8 @@
          {
             \__sankey_set:nne { v } {##1}
                { \fp_eval:n { max ( \__sankey_get:nn { in } {##1} , \__sankey_get:nn { out } {##1} ) } }
+            \__sankey_set:nne { rv } {##1}
+               { \fp_eval:n { max ( \__sankey_get:nn { rin } {##1} , \__sankey_get:nn { rout } {##1} ) } }
             \__sankey_has:nnT { value } {##1}
                {
                   \fp_compare:nNnT { \__sankey_get:nn { value } {##1} } < { \__sankey_get:nn { v } {##1} }
@@ -804,6 +816,8 @@
                      }
                   \__sankey_set:nne { v } {##1}
                      { \fp_eval:n { max ( \__sankey_get:nn { value } {##1} , \__sankey_get:nn { v } {##1} ) } }
+                  \__sankey_set:nne { rv } {##1}
+                     { \fp_eval:n { max ( \__sankey_get:nn { value } {##1} , \__sankey_get:nn { rv } {##1} ) } }
                }
             \__sankey_set:nne { vis } {##1}
                {
@@ -906,7 +920,7 @@
       \int_step_inline:nnn { 0 } { \l__sankey_maxcol_int }
          {
             \fp_zero:N \l__sankey_val_fp
-            \seq_map_inline:cn { g__sankey_col_##1_seq } { \fp_add:Nn \l__sankey_val_fp { \__sankey_get:nn { v } {####1} } }
+            \seq_map_inline:cn { g__sankey_col_##1_seq } { \fp_add:Nn \l__sankey_val_fp { \__sankey_get_or:nnn { rv } {####1} { \__sankey_get:nn { v } {####1} } } }
             \__sankey_set:nne { colsum } {##1} { \fp_use:N \l__sankey_val_fp }
          }
    }
@@ -921,6 +935,80 @@
          }
    }
 
+% `min flow width': a flow thinner than that is drawn that wide, its nodes grow with it, and the unit is found anew;
+% as that unit is a bit smaller, a few rounds bring every such flow close to the width (labels keep the real values)
+\cs_new_protected:Npn \__sankey_min_flow:
+   {
+      \bool_lazy_and:nnT { \fp_compare_p:nNn \l__sankey_minflow_fp > { 0 } } { \fp_compare_p:nNn \l__sankey_unit_fp < { inf } }
+         {
+            \prg_replicate:nn { 3 }
+               {
+                  \fp_compare:nNnT \l__sankey_unit_fp > { 0 }
+                     {
+                        \fp_set:Nn \l__sankey_val_fp { \l__sankey_minflow_fp / \l__sankey_unit_fp }
+                        \seq_map_inline:Nn \g__sankey_flows_seq
+                           {
+                              \__sankey_has:nnF { frval } {##1} { \__sankey_set:nne { frval } {##1} { \__sankey_get:nn { fval } {##1} } }
+                              \fp_compare:nNnT { \__sankey_get:nn { frval } {##1} } > { 0 }
+                                 {
+                                    \__sankey_set:nne { fval } {##1}
+                                       { \fp_eval:n { max ( \__sankey_get:nn { frval } {##1} , \l__sankey_val_fp ) } }
+                                 }
+                           }
+                        \__sankey_values:
+                        \__sankey_balance:
+                        \__sankey_unit:
+                     }
+               }
+         }
+   }
+% after widening, a node through which as much flows in as out (by the real values) gets as wide flows on both
+% sides again: from the last column back, its incoming flows grow with its outgoing ones, then from the first
+% column on, its outgoing flows grow with its incoming ones
+\cs_new_protected:Npn \__sankey_scale_flows:nnn #1#2#3 % ffrom | fto, node, factor
+   {
+      \seq_map_inline:Nn \g__sankey_flows_seq
+         {
+            \str_if_eq:eeT { \__sankey_get:nn {#1} {##1} } {#2}
+               { \__sankey_set:nne { fval } {##1} { \fp_eval:n { \__sankey_get:nn { fval } {##1} * (#3) } } }
+         }
+   }
+\prg_new_conditional:Npnn \__sankey_passes:n #1 { TF }
+   {
+      \bool_lazy_and:nnTF
+         { \fp_compare_p:nNn { \__sankey_get:nn { rin } {#1} } > { 0 } }
+         { \fp_compare_p:nNn { abs ( \__sankey_get:nn { rin } {#1} - \__sankey_get:nn { rout } {#1} ) } < { 1e-9 * \__sankey_get:nn { rin } {#1} } }
+         { \prg_return_true: } { \prg_return_false: }
+   }
+\cs_new_protected:Npn \__sankey_balance:
+   {
+      \int_step_inline:nnnn { \l__sankey_maxcol_int } { -1 } { 1 }
+         {
+            \seq_map_inline:cn { g__sankey_col_##1_seq }
+               {
+                  \__sankey_passes:nTF {####1}
+                     {
+                        \fp_compare:nNnT { \__sankey_get:nn { out } {####1} } > { \__sankey_get:nn { in } {####1} }
+                           { \__sankey_scale_flows:nnn { fto } {####1} { \__sankey_get:nn { out } {####1} / \__sankey_get:nn { in } {####1} } }
+                     }
+                     { }
+               }
+            \__sankey_values:
+         }
+      \int_step_inline:nnn { 1 } { \l__sankey_maxcol_int }
+         {
+            \seq_map_inline:cn { g__sankey_col_##1_seq }
+               {
+                  \__sankey_passes:nTF {####1}
+                     {
+                        \fp_compare:nNnT { \__sankey_get:nn { in } {####1} } > { \__sankey_get:nn { out } {####1} }
+                           { \__sankey_scale_flows:nnn { ffrom } {####1} { \__sankey_get:nn { in } {####1} / \__sankey_get:nn { out } {####1} } }
+                     }
+                     { }
+               }
+            \__sankey_values:
+         }
+   }
 % the length of one unit of value: given, or the largest that fits every column into `height'
 \cs_new_protected:Npn \__sankey_unit:
    {
@@ -3015,6 +3103,7 @@
          { \__sankey_fit_width: }
       \__sankey_label_room:
       \__sankey_unit:
+      \__sankey_min_flow:
       \fp_compare:nNnTF \l__sankey_unit_fp = { inf }
          { \tl_if_empty:NT \g__sankey_routes_tl { \msg_warning:nn { tikz-sankey } { empty } } }
          {
@@ -3116,7 +3205,7 @@
                }
          }
    }
-\cs_new:Npn \__sankey_plus_value:n #1 { + \__sankey_get:nn { v } {#1} }
+\cs_new:Npn \__sankey_plus_value:n #1 { + \__sankey_get_or:nnn { rv } {#1} { \__sankey_get:nn { v } {#1} } }
 \cs_generate_variant:Nn \clist_map_function:nN { e }
 % anywhere
 \NewExpandableDocumentCommand \sankeyColumnTotal { m } { \__sankey_get_or:nen { colsum } { \int_eval:n {#1} } { 0 } }
@@ -3132,9 +3221,9 @@
    {
       \str_case:nnF {#2}
          {
-            { value } { \__sankey_get:ne { v } {#1} }
-            { in } { \__sankey_get:ne { in } {#1} }
-            { out } { \__sankey_get:ne { out } {#1} }
+            { value } { \__sankey_get_or:nen { rv } {#1} { \__sankey_get:ne { v } {#1} } }
+            { in } { \__sankey_get_or:nen { rin } {#1} { \__sankey_get:ne { in } {#1} } }
+            { out } { \__sankey_get_or:nen { rout } {#1} { \__sankey_get:ne { out } {#1} } }
             { column } { \__sankey_get:ne { c } {#1} }
             { top } { \fp_to_dim:n { \__sankey_get:ne { st } {#1} } }
             { bottom } { \fp_to_dim:n { \__sankey_get:ne { st } {#1} + \__sankey_get:ne { h } {#1} } }
@@ -3163,7 +3252,7 @@
          {
             { from } { \__sankey_get:ne { ffrom } {#1} }
             { to } { \__sankey_get:ne { fto } {#1} }
-            { value } { \__sankey_get:ne { fval } {#1} }
+            { value } { \__sankey_get_or:nnn { frval } {#1} { \__sankey_get:ne { fval } {#1} } }
             { group } { \__sankey_get_or:nen { fgroup } {#1} { } }
             { start } { \fp_to_dim:n { \__sankey_get:ne { fsa } {#1} } }
             { end } { \fp_to_dim:n { \__sankey_get:ne { fsb } {#1} } }

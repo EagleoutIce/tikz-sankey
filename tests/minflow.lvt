@@ -1,0 +1,31 @@
+\documentclass{article}
+\usepackage{tikz-sankey}
+\input{regression-test}
+\input{sankey-test}
+\begin{document}
+\START
+% `min flow width' draws a thin flow (and its node) at least that wide, while its value stays real
+\begin{tikzpicture}\sankeySetup{base}
+\begin{sankey}[unit=, height=100pt, min flow width=10pt]
+  \sankeyFlows{a -> b : 99, a -> c : 1}
+\end{sankey}
+\TYPE{c is wide: \ifdim\sankeyNodeInfo{c}{height}>9.5pt yes\else no\fi}
+\TYPE{c keeps its value: \sankeyNodeInfo{c}{value}}
+\TYPE{a keeps its value: \sankeyNodeInfo{a}{value}}
+\TYPE{flow keeps its value: \sankeyFlowInfo{2}{value}}
+\end{tikzpicture}
+\begin{tikzpicture}\sankeySetup{base}
+\begin{sankey}[unit=, height=100pt]
+  \sankeyFlows{a -> b : 99, a -> c : 1}
+\end{sankey}
+\TYPE{without it, c is thin: \ifdim\sankeyNodeInfo{c}{height}<1.5pt yes\else no\fi}
+\end{tikzpicture}
+% a node through which as much flows in as out keeps flows of its own width on both sides
+\begin{tikzpicture}\sankeySetup{base}
+\begin{sankey}[unit=, height=100pt, min flow width=10pt]
+  \sankeyFlows{a -> b : 98, a -> c : 2, c -> d : 1, c -> e : 1}
+\end{sankey}
+\TYPE{in and out of c agree: \ifdim\dimexpr\sankeyNodeInfo{c}{height}-10pt-10pt\relax<.05pt yes\else no\fi}
+\TYPE{c keeps its value: \sankeyNodeInfo{c}{value}}
+\end{tikzpicture}
+\end{document}

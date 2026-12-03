@@ -591,6 +591,7 @@ A node without a \opt{column} goes one column right of the farthest node that fl
 \item[\key{column sep}{\meta{length}\textbar\V{auto}}] the distance between the starts of two columns. \T{auto} makes each gap as wide as the labels on both sides plus \key{flow room}{\meta{length}}, and at least \key{min column sep}{\meta{length}}.
 \item[\key{columns at}{\meta{list of lengths}}] the starts of the columns, one by one.
 \item[\key{node width}{\meta{length}\textbar\V{auto}}] the size of a node along the flows. \T{auto} fits the labels inside, but at least \key{min node width}{\meta{length}}.
+\item[\key{min flow width}{\meta{length}}] the least width a flow of a value above 0 is drawn with, so that small flows stay visible. Its nodes grow with it, a node through which as much flows in as out widens the flows on its other side to match, and the unit shrinks to make room. \cmd{sankeyValue}, \cmd{sankeyShare}, \cmd{sankeyNodeInfo}, and \cmd{sankeyFlowInfo} keep the real values. Default \T{0pt}.
 \item[\key{node sep}{\meta{length}}, \key{gap}{\meta{length}}] the gap between two nodes of a column, also called \T{gap}.
 \item[\key{min pitch}{\meta{length}}] the least distance between the starts of two nodes of a column, which keeps room for labels of thin nodes.
 \item[\key{align}{\choices{top,center,bottom}}] how columns of different heights line up.
