@@ -46,10 +46,23 @@
    \global\let\sankey@late@miny\pgfpositionnodelaterminy
    \global\let\sankey@late@maxx\pgfpositionnodelatermaxx
    \global\let\sankey@late@maxy\pgfpositionnodelatermaxy}
+% A label may be built several times (to measure it, or once more broken onto two lines),
+% but only the last build is placed. A build therefore leaves all LaTeX counters as they
+% were and keeps their values after it, which the placement restores: otherwise a label
+% that counts (as zref's unique counter for the positions of pdfcomment's tooltips) would
+% refer to positions of builds that are never shipped out and stay undefined.
+\def\sankey@countersnow{\begingroup
+   \def\@elt##1{\global\csname c@##1\endcsname=\the\csname c@##1\endcsname\relax}%
+   \xdef\sankey@tmpcounters{\cl@@ckpt}\endgroup}
+\def\sankey@late@counters{}
 \long\def\sankey@buildlate#1#2{%
+   \sankey@countersnow\let\sankey@pre@counters\sankey@tmpcounters
    {\pgfpositionnodelater\sankey@savelate\node[#1] at (0pt,0pt) {#2};}%
+   \sankey@countersnow\global\let\sankey@late@counters\sankey@tmpcounters
+   \sankey@pre@counters
    {\pgfpointtransformed{\pgfpointorigin}\xdef\sankey@late@ox{\the\pgf@x}\xdef\sankey@late@oy{\the\pgf@y}}}
 \def\sankey@placelate#1{%
+   \sankey@late@counters\global\let\sankey@late@counters\@empty
    {\setbox\pgfpositionnodelaterbox=\box\sankey@latebox
     \let\pgfpositionnodelatername\sankey@late@name
     \let\pgfpositionnodelaterminx\sankey@late@minx
@@ -161,6 +174,7 @@
    {
       \int_gincr:N \g__sankey_id_int
       \seq_gclear:N \g__sankey_nodes_seq
+      \prop_gclear:N \g__sankey_measured_prop
       \seq_gclear:N \g__sankey_bcols_seq
       \seq_gclear:N \g__sankey_flows_seq
       \seq_gclear:N \g__sankey_groups_seq
@@ -1101,6 +1115,13 @@
                }
          }
    }
+\prop_new:N \g__sankey_measured_prop
+\str_new:N \l__sankey_mkey_str
+\tl_new:N \l__sankey_mval_tl
+\cs_new_protected:Npn \__sankey_measured:nn #1#2
+   { \fp_gset:Nn \g__sankey_prev_fp {#1} \fp_gset:Nn \g__sankey_across_fp {#2} }
+\cs_generate_variant:Nn \prop_get:NnNTF { NV }
+\cs_generate_variant:Nn \prop_gput:Nnn { NVe }
 \cs_new_protected:Npn \__sankey_measure:nnn #1#2#3 % node, label | vlabel, side
    {
       \fp_gzero:N \g__sankey_prev_fp
@@ -1117,18 +1138,32 @@
                   \str_if_eq:nnTF {#2} { label } { /sankey/every~label } { /sankey/every~value~label }
                   \exp_not:e { \__sankey_get_or:nnn { #2style } {#1} { } }
                }
-            \__sankey_build_label:n {#1}
-            \fp_gset:Nn \g__sankey_prev_fp
+            % the size of a label depends only on its node, text, options, and width, and on the
+            % direction: the layout asks for it in several rounds, but it is built only once
+            \str_set:Ne \l__sankey_mkey_str
                {
-                  \int_if_odd:nTF { \l__sankey_dir_int }
-                     { \dim_to_fp:n { \sankey@late@maxy - \sankey@late@miny } }
-                     { \dim_to_fp:n { \sankey@late@maxx - \sankey@late@minx } }
+                  \tl_to_str:n {#1} | #2 | #3 | \int_use:N \l__sankey_dir_int | \tl_to_str:N \l__sankey_opts_tl |
+                  \__sankey_get_or:nnn { lwidth } {#1} { \exp_not:V \l__sankey_lwidth_tl } |
+                  \tl_to_str:N \l__sankey_text_tl
                }
-            \fp_gset:Nn \g__sankey_across_fp
+            \prop_get:NVNTF \g__sankey_measured_prop \l__sankey_mkey_str \l__sankey_mval_tl
+               { \exp_after:wN \__sankey_measured:nn \l__sankey_mval_tl }
                {
-                  \int_if_odd:nTF { \l__sankey_dir_int }
-                     { \dim_to_fp:n { \sankey@late@maxx - \sankey@late@minx } }
-                     { \dim_to_fp:n { \sankey@late@maxy - \sankey@late@miny } }
+                  \__sankey_build_label:n {#1}
+                  \fp_gset:Nn \g__sankey_prev_fp
+                     {
+                        \int_if_odd:nTF { \l__sankey_dir_int }
+                           { \dim_to_fp:n { \sankey@late@maxy - \sankey@late@miny } }
+                           { \dim_to_fp:n { \sankey@late@maxx - \sankey@late@minx } }
+                     }
+                  \fp_gset:Nn \g__sankey_across_fp
+                     {
+                        \int_if_odd:nTF { \l__sankey_dir_int }
+                           { \dim_to_fp:n { \sankey@late@maxx - \sankey@late@minx } }
+                           { \dim_to_fp:n { \sankey@late@maxy - \sankey@late@miny } }
+                     }
+                  \prop_gput:NVe \g__sankey_measured_prop \l__sankey_mkey_str
+                     { { \fp_use:N \g__sankey_prev_fp } { \fp_use:N \g__sankey_across_fp } }
                }
             \group_end:
          }

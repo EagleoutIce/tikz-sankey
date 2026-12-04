@@ -1,0 +1,19 @@
+\documentclass{article}
+\usepackage{tikz-sankey}
+\input{regression-test}
+\newcounter{marks}
+% a label that counts, as a tooltip of pdfcomment does with zref's unique counter
+\newcommand\countmark[1]{\stepcounter{marks}#1}
+\begin{document}
+\START
+% a label is built more than once (measured in the layout, again when it breaks), but it counts once:
+% three labels, one of them broken onto two lines
+\begin{sankeypicture}[width=6cm, height=20mm, label width=12mm]
+  \sankeyNode[label={\countmark{a}}]{a}
+  \sankeyNode[label={\countmark{a node with a long label}\sankeyBreak b}]{b}
+  \sankeyNode[label={\countmark{c}}]{c}
+  \sankeyFlow{a}{b}{3}
+  \sankeyFlow{a}{c}{2}
+\end{sankeypicture}
+\TYPE{marks: \arabic{marks}}
+\END
