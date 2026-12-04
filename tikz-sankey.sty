@@ -128,6 +128,9 @@
 \tl_new:N \l__sankey_lwidth_tl
 \fp_new:N \l__sankey_minflow_fp
 \bool_new:N \l__sankey_break_bool
+\tl_new:N \l__sankey_balign_tl
+\tl_set:Nn \l__sankey_balign_tl { center }
+\fp_new:N \l__sankey_bshift_fp
 \tl_new:N \l__sankey_opts_tl
 \tl_new:N \l__sankey_valuepart_tl
 \fp_new:N \l__sankey_val_fp
@@ -306,6 +309,7 @@
       /sankey/label~distance/.code = \fp_set:Nn \l__sankey_ldist_fp { \dim_to_fp:n {#1} },
       /sankey/label~sep/.code = \fp_set:Nn \l__sankey_lsep_fp { \dim_to_fp:n {#1} },
       /sankey/every~broken~label/.style = { align = left },
+      /sankey/broken~label~align/.code = \__sankey_choice:Nnnn \l__sankey_balign_tl { broken~label~align } {#1} { center, first },
       /sankey/label~width/.code = \str_if_eq:nnTF {#1} { none } { \tl_clear:N \l__sankey_lwidth_tl } { \tl_set:Nn \l__sankey_lwidth_tl {#1} },
       /sankey/leader~threshold/.code = \fp_set:Nn \l__sankey_leader_fp { \str_if_eq:nnTF {#1} { none } { inf } { \dim_to_fp:n {#1} } },
       /sankey/column~titles/.code = \clist_set:Nn \l__sankey_titles_clist {#1},
@@ -1079,6 +1083,7 @@
 \cs_new_protected:Npn \__sankey_build_label:n #1
    {
       \bool_set_false:N \l__sankey_break_bool
+      \fp_zero:N \l__sankey_bshift_fp
       \exp_args:NVV \sankey@buildlate \l__sankey_opts_tl \l__sankey_text_tl
       \tl_set:Ne \l__sankey_item_tl { \__sankey_get_or:nnn { lwidth } {#1} { \exp_not:V \l__sankey_lwidth_tl } }
       \tl_if_blank:VF \l__sankey_item_tl
@@ -1087,7 +1092,12 @@
                {
                   \bool_set_true:N \l__sankey_break_bool
                   \tl_put_right:Nn \l__sankey_opts_tl { , /sankey/every~broken~label }
+                  \fp_set:Nn \l__sankey_bshift_fp { \dim_to_fp:n { \sankey@late@maxy - \sankey@late@miny } }
                   \exp_args:NVV \sankey@buildlate \l__sankey_opts_tl \l__sankey_text_tl
+                  % `broken label align=first': the first line, not the middle of all, faces the flow
+                  \bool_lazy_and:nnTF { \str_if_eq_p:Vn \l__sankey_balign_tl { first } } { \int_if_even_p:n { \l__sankey_dir_int } }
+                     { \fp_set:Nn \l__sankey_bshift_fp { ( \dim_to_fp:n { \sankey@late@maxy - \sankey@late@miny } - \l__sankey_bshift_fp ) / 2 } }
+                     { \fp_zero:N \l__sankey_bshift_fp }
                }
          }
    }
@@ -1766,7 +1776,7 @@
                { \fp_set_eq:NN \l__sankey_s_fp \l__sankey_mid_fp }
                {
                   \fp_set:Nn \l__sankey_s_fp
-                     { max ( \l__sankey_mid_fp , \l__sankey_prev_fp + \l__sankey_lsep_fp + \__sankey_extent:n { before } ) }
+                     { max ( \l__sankey_mid_fp + \l__sankey_bshift_fp , \l__sankey_prev_fp + \l__sankey_lsep_fp + \__sankey_extent:n { before } ) }
                   \fp_gset:Nn \g__sankey_prev_fp { \l__sankey_s_fp + \__sankey_extent:n { after } }
                }
             \fp_set:Nn \l__sankey_val_fp
@@ -1779,7 +1789,7 @@
                      }
                }
             \exp_args:Ne \sankey@placelate { \__sankey_point:nn { \l__sankey_val_fp } { \l__sankey_s_fp } }
-            \fp_compare:nNnT { \l__sankey_s_fp - \l__sankey_mid_fp } > \l__sankey_leader_fp
+            \fp_compare:nNnT { \l__sankey_s_fp - \l__sankey_mid_fp - \l__sankey_bshift_fp } > \l__sankey_leader_fp
                {
                   \use:e
                      {
